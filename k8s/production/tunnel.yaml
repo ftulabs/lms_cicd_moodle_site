@@ -1,0 +1,54 @@
+# Cloudflare tunnel lms-production (127c25ff-5bde-4a00-9cc2-a64458f51526) for ftds.online and www.
+# Egress to the edge (port 7844) must go through the node's WARP: the campus LAN
+# throttles 7844. http2 matches the previous connector on leader.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudflared
+data:
+  config.yml: |
+    tunnel: 127c25ff-5bde-4a00-9cc2-a64458f51526
+    credentials-file: /creds/credentials.json
+    protocol: http2
+    metrics: 0.0.0.0:2000
+    no-autoupdate: true
+    ingress:
+      # Apache on the Moodle VM serves https; plain http loops through Moodle's https redirect.
+      - hostname: ftds.online
+        service: https://moodle.tailnet.ftu:443
+        originRequest: {noTLSVerify: true, originServerName: ftds.online}
+      - hostname: www.ftds.online
+        service: https://moodle.tailnet.ftu:443
+        originRequest: {noTLSVerify: true, originServerName: ftds.online}
+      - service: http_status:404
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: cloudflared}}
+  template:
+    metadata: {labels: {app: cloudflared}}
+    spec:
+      containers:
+        - name: cloudflared
+          image: cloudflare/cloudflared:2026.8.3
+          args: [tunnel, --config, /cfg/config.yml, run]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          livenessProbe:
+            httpGet: {path: /ready, port: 2000}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - {name: cfg, mountPath: /cfg}
+            - {name: creds, mountPath: /creds}
+      volumes:
+        - name: cfg
+          configMap: {name: cloudflared}
+        - name: creds
+          secret: {secretName: cloudflared-lms-production}
