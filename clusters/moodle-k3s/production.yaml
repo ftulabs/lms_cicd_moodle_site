@@ -1,0 +1,25 @@
+# Production environments on this cluster, reconciled from the lms-4.4 branches.
+# Moodle production itself still runs on the monolith VM; only coderunner lives here.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: lms-coderunner-production
+  namespace: flux-system
+spec:
+  url: https://github.com/ftulabs/lms_cicd_moodle_coderunner.git
+  ref: {branch: lms-4.4}
+  interval: 1m
+  secretRef: {name: flux-system}
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: lms-coderunner-production
+  namespace: flux-system
+spec:
+  sourceRef: {kind: GitRepository, name: lms-coderunner-production}
+  path: ./k8s/production
+  interval: 5m
+  prune: true
+  wait: true
+  timeout: 10m
