@@ -20,4 +20,4 @@ patches:
         value: lms.tailnet.ftu
 images:
   - name: ghcr.io/ftulabs/lms-moodle-site
-    newTag: unset
+    newTag: lms-4.4-staging-srcdbf4307-siteeae1d6f

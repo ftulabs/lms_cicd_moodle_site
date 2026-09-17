@@ -23,6 +23,8 @@ spec:
           env:
             - {name: BACKUP_SET, value: "20260917-023245"}
             - {name: SKIP_LOGS, value: "1"}
+            # Grading endpoint for this environment; the dump carries production's.
+            - {name: JOBE_HOST, value: "http://jobe-lb.coderunner-staging.svc.cluster.local:8079"}
             - name: MYSQL_PWD
               valueFrom: {secretKeyRef: {name: moodle-db, key: MYSQL_ROOT_PASSWORD}}
           command:
@@ -41,6 +43,8 @@ spec:
                 zcat moodle-db.sql.gz
               fi | mysql -h mysql -uroot --default-character-set=utf8mb4 --init-command="SET SESSION sql_log_bin=0"
               echo "db: $(( $(date +%s) - s ))s, tables=$(mysql -h mysql -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='moodle'")"
+              mysql -h mysql -uroot moodle -e "UPDATE mdl_config_plugins SET value='$JOBE_HOST' WHERE plugin='qtype_coderunner' AND name='jobe_host'"
+              echo "jobe_host=$(mysql -h mysql -uroot -N moodle -e "SELECT value FROM mdl_config_plugins WHERE plugin='qtype_coderunner' AND name='jobe_host'")"
               rm -rf /moodledata/* 
               tar -xzf moodledata.tar.gz -C /moodledata --strip-components=1
               rm -rf /moodledata/cache/* /moodledata/localcache/* /moodledata/sessions/*
