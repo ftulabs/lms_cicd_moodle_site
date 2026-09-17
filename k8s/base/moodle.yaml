@@ -1,0 +1,86 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: moodledata
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 20Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: moodle
+spec:
+  selector: {app: moodle}
+  ports: [{name: http, port: 80, targetPort: 80}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: moodle
+spec:
+  # moodledata (sessions + filedir) is a single RWO volume: one replica, Recreate.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: moodle}}
+  template:
+    metadata: {labels: {app: moodle}}
+    spec:
+      securityContext: {fsGroup: 33}
+      imagePullSecrets: [{name: ghcr-pull}]
+      containers:
+        - name: web
+          image: ghcr.io/ftulabs/lms-moodle-site
+          envFrom: [{configMapRef: {name: moodle-env}}]
+          env:
+            - {name: MOODLE_DB_HOST, value: mysql}
+            - {name: MOODLE_DATA, value: /var/moodledata}
+            - name: MOODLE_DB_NAME
+              valueFrom: {secretKeyRef: {name: moodle-db, key: MYSQL_DATABASE}}
+            - name: MOODLE_DB_USER
+              valueFrom: {secretKeyRef: {name: moodle-db, key: MYSQL_USER}}
+            - name: MOODLE_DB_PASS
+              valueFrom: {secretKeyRef: {name: moodle-db, key: MYSQL_PASSWORD}}
+          ports: [{containerPort: 80}]
+          resources:
+            requests: {cpu: "1", memory: 2Gi}
+            limits: {memory: 6Gi}
+          volumeMounts: [{name: moodledata, mountPath: /var/moodledata}]
+          readinessProbe:
+            httpGet: {path: /login/index.php, port: 80}
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            failureThreshold: 10
+        - name: cron
+          image: ghcr.io/ftulabs/lms-moodle-site
+          envFrom: [{configMapRef: {name: moodle-env}}]
+          env:
+            - {name: MOODLE_ROLE, value: cron}
+            - {name: MOODLE_DB_HOST, value: mysql}
+            - {name: MOODLE_DATA, value: /var/moodledata}
+            - name: MOODLE_DB_NAME
+              valueFrom: {secretKeyRef: {name: moodle-db, key: MYSQL_DATABASE}}
+            - name: MOODLE_DB_USER
+              valueFrom: {secretKeyRef: {name: moodle-db, key: MYSQL_USER}}
+            - name: MOODLE_DB_PASS
+              valueFrom: {secretKeyRef: {name: moodle-db, key: MYSQL_PASSWORD}}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 1536Mi}
+          volumeMounts: [{name: moodledata, mountPath: /var/moodledata}]
+      volumes:
+        - name: moodledata
+          persistentVolumeClaim: {claimName: moodledata}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: moodle
+spec:
+  rules:
+    - host: HOST_SET_BY_OVERLAY
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: moodle, port: {number: 80}}}

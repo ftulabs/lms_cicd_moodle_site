@@ -1,0 +1,51 @@
+# Restores a nightly backup into an environment. NOT part of any Flux Kustomization:
+# apply by hand with the namespace, after copying the backup set onto the node:
+#   /var/lib/lms-restore/<set>/{SHA256SUMS,moodle-db.sql.gz,moodledata.tar.gz}
+#   kubectl -n lms-staging apply -f job.yaml   (edit BACKUP_SET first)
+# Suspend the environment's Flux Kustomization and scale moodle to 0 before a refresh.
+# mdl_logstore_standard_log rows are skipped; the table and its AUTO_INCREMENT remain.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: restore
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext: {fsGroup: 33}
+      containers:
+        - name: restore
+          image: mysql:8.0.46
+          env:
+            - {name: BACKUP_SET, value: "20260917-023245"}
+            - name: MYSQL_PWD
+              valueFrom: {secretKeyRef: {name: moodle-db, key: MYSQL_ROOT_PASSWORD}}
+          command:
+            - bash
+            - -euo
+            - pipefail
+            - -c
+            - |
+              cd "/restore/$BACKUP_SET"
+              sed 's|  .*/|  |' SHA256SUMS | grep -E 'moodle-db.sql.gz|moodledata.tar.gz' | sha256sum -c -
+              until mysqladmin ping -h mysql -uroot --silent; do sleep 3; done
+              s=$(date +%s)
+              zcat moodle-db.sql.gz | grep -v '^INSERT INTO `mdl_logstore_standard_log` ' \
+                | mysql -h mysql -uroot --default-character-set=utf8mb4 --init-command="SET SESSION sql_log_bin=0"
+              echo "db: $(( $(date +%s) - s ))s, tables=$(mysql -h mysql -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='moodle'")"
+              rm -rf /moodledata/* 
+              tar -xzf moodledata.tar.gz -C /moodledata --strip-components=1
+              rm -rf /moodledata/cache/* /moodledata/localcache/* /moodledata/sessions/*
+              chown -R 33:33 /moodledata
+              echo "data: filedir files=$(find /moodledata/filedir -type f | wc -l)"
+          resources:
+            requests: {cpu: "1", memory: 1Gi}
+          volumeMounts:
+            - {name: restore, mountPath: /restore, readOnly: true}
+            - {name: moodledata, mountPath: /moodledata}
+      volumes:
+        - name: restore
+          hostPath: {path: /var/lib/lms-restore, type: Directory}
+        - name: moodledata
+          persistentVolumeClaim: {claimName: moodledata}

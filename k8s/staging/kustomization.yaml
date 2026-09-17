@@ -1,0 +1,23 @@
+# Staging: reachable only on the tailnet (group:admins), never emails, never runs cron.
+# Out-of-band Secrets in this namespace: moodle-db, ghcr-pull.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: lms-staging
+resources:
+  - namespace.yaml
+  - ../base
+configMapGenerator:
+  - name: moodle-env
+    literals:
+      - MOODLE_WWWROOT=http://lms.tailnet.ftu
+      - MOODLE_NOEMAILEVER=true
+      - MOODLE_CRON=off
+patches:
+  - target: {kind: Ingress, name: moodle}
+    patch: |
+      - op: replace
+        path: /spec/rules/0/host
+        value: lms.tailnet.ftu
+images:
+  - name: ghcr.io/ftulabs/lms-moodle-site
+    newTag: unset
