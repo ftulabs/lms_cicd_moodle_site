@@ -1,0 +1,48 @@
+# Staging environments on this cluster, reconciled from the lms-4.4-staging branches.
+# Git credentials: the token-auth Secret flux-system/flux-system created by bootstrap.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: lms-site-staging
+  namespace: flux-system
+spec:
+  url: https://github.com/ftulabs/lms_cicd_moodle_site.git
+  ref: {branch: lms-4.4-staging}
+  interval: 1m
+  secretRef: {name: flux-system}
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: lms-site-staging
+  namespace: flux-system
+spec:
+  sourceRef: {kind: GitRepository, name: lms-site-staging}
+  path: ./k8s/staging
+  interval: 5m
+  prune: true
+  wait: false
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: lms-coderunner-staging
+  namespace: flux-system
+spec:
+  url: https://github.com/ftulabs/lms_cicd_moodle_coderunner.git
+  ref: {branch: lms-4.4-staging}
+  interval: 1m
+  secretRef: {name: flux-system}
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: lms-coderunner-staging
+  namespace: flux-system
+spec:
+  sourceRef: {kind: GitRepository, name: lms-coderunner-staging}
+  path: ./k8s/staging
+  interval: 5m
+  prune: true
+  wait: true
+  timeout: 5m
