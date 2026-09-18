@@ -21,4 +21,4 @@ patches:
         value: lms.tailnet.ftu
 images:
   - name: ghcr.io/ftulabs/lms-moodle-site
-    newTag: lms-4.4-staging-srcdbf4307-siteeae1d6f # {"$imagepolicy": "flux-system:lms-moodle-site-staging:tag"}
+    newTag: lms-4.4-staging-20260918081736-src125e62f-site1f39f2c # {"$imagepolicy": "flux-system:lms-moodle-site-staging:tag"}
