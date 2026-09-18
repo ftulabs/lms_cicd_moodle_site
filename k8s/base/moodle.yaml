@@ -27,7 +27,6 @@ spec:
     metadata: {labels: {app: moodle}}
     spec:
       securityContext: {fsGroup: 33}
-      imagePullSecrets: [{name: ghcr-pull}]
       containers:
         - name: web
           image: ghcr.io/ftulabs/lms-moodle-site

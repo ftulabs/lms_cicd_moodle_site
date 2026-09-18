@@ -1,15 +1,17 @@
 # Production environments on this cluster, reconciled from the lms-4.4 branches.
-# Moodle production itself still runs on the monolith VM; only coderunner lives here.
+# Moodle production itself still runs on the monolith VM; only coderunner and the edge
+# tunnel live here. Git credentials: read-only SSH deploy keys lms-site-read and
+# lms-coderunner-read in flux-system. Production tags are pinned by hand, never by fluxcdbot.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
   name: lms-coderunner-production
   namespace: flux-system
 spec:
-  url: https://github.com/ftulabs/lms_cicd_moodle_coderunner.git
+  url: ssh://git@github.com/ftulabs/lms_cicd_moodle_coderunner
   ref: {branch: lms-4.4}
   interval: 1m
-  secretRef: {name: flux-system}
+  secretRef: {name: lms-coderunner-read}
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -30,10 +32,10 @@ metadata:
   name: lms-site-production
   namespace: flux-system
 spec:
-  url: https://github.com/ftulabs/lms_cicd_moodle_site.git
+  url: ssh://git@github.com/ftulabs/lms_cicd_moodle_site
   ref: {branch: lms-4.4}
   interval: 1m
-  secretRef: {name: flux-system}
+  secretRef: {name: lms-site-read}
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization

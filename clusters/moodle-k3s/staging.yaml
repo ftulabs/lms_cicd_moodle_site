@@ -1,15 +1,17 @@
 # Staging environments on this cluster, reconciled from the lms-4.4-staging branches.
-# Git credentials: the token-auth Secret flux-system/flux-system created by bootstrap.
+# Git credentials are SSH deploy keys, created out of band in flux-system:
+#   lms-site-write       lms_cicd_moodle_site, write (fluxcdbot pushes staging tag bumps)
+#   lms-coderunner-read  lms_cicd_moodle_coderunner, read-only
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
   name: lms-site-staging
   namespace: flux-system
 spec:
-  url: https://github.com/ftulabs/lms_cicd_moodle_site.git
+  url: ssh://git@github.com/ftulabs/lms_cicd_moodle_site
   ref: {branch: lms-4.4-staging}
   interval: 1m
-  secretRef: {name: flux-system}
+  secretRef: {name: lms-site-write}
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -29,10 +31,10 @@ metadata:
   name: lms-coderunner-staging
   namespace: flux-system
 spec:
-  url: https://github.com/ftulabs/lms_cicd_moodle_coderunner.git
+  url: ssh://git@github.com/ftulabs/lms_cicd_moodle_coderunner
   ref: {branch: lms-4.4-staging}
   interval: 1m
-  secretRef: {name: flux-system}
+  secretRef: {name: lms-coderunner-read}
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization

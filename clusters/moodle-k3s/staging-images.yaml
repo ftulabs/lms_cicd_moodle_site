@@ -1,0 +1,47 @@
+# Staging follows the newest site image automatically. CI builds and pushes
+# ghcr.io/ftulabs/lms-moodle-site:lms-4.4-staging-<UTC yyyymmddHHMMSS>-src<sha>-site<sha>;
+# the policy picks the highest timestamp and fluxcdbot commits it to the
+# {"$imagepolicy": ...} marker in k8s/staging/kustomization.yaml on lms-4.4-staging.
+# The package is public, so no registry credentials are needed.
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: lms-moodle-site
+  namespace: flux-system
+spec:
+  image: ghcr.io/ftulabs/lms-moodle-site
+  interval: 1m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: lms-moodle-site-staging
+  namespace: flux-system
+spec:
+  imageRepositoryRef: {name: lms-moodle-site}
+  filterTags:
+    pattern: '^lms-4\.4-staging-(?P<ts>[0-9]{14})-src[0-9a-f]+-site[0-9a-f]+$'
+    extract: '$ts'
+  policy:
+    numerical: {order: asc}
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: lms-site-staging
+  namespace: flux-system
+spec:
+  interval: 1m
+  sourceRef: {kind: GitRepository, name: lms-site-staging}
+  git:
+    checkout:
+      ref: {branch: lms-4.4-staging}
+    commit:
+      author: {name: fluxcdbot, email: fluxcdbot@users.noreply.github.com}
+      messageTemplate: |
+        staging: site image {{ range .Changed.Changes }}{{ .NewValue }}{{ end }}
+    push:
+      branch: lms-4.4-staging
+  update:
+    path: ./k8s/staging
+    strategy: Setters
