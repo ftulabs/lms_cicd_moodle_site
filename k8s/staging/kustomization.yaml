@@ -1,5 +1,6 @@
 # Staging: reachable only on the tailnet (group:admins), never emails, never runs cron.
-# Out-of-band Secrets in this namespace: moodle-db, ghcr-pull.
+# Out-of-band Secret in this namespace: moodle-db. The image tag below is owned by
+# fluxcdbot (clusters/moodle-k3s/staging-images.yaml); do not edit it by hand.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: lms-staging
@@ -20,4 +21,4 @@ patches:
         value: lms.tailnet.ftu
 images:
   - name: ghcr.io/ftulabs/lms-moodle-site
-    newTag: lms-4.4-staging-srcdbf4307-siteeae1d6f
+    newTag: lms-4.4-staging-srcdbf4307-siteeae1d6f # {"$imagepolicy": "flux-system:lms-moodle-site-staging:tag"}
