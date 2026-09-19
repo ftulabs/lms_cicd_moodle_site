@@ -14,3 +14,23 @@ spec:
           - path: /
             pathType: Prefix
             backend: {service: {name: flux-operator, port: {number: 9080}}}
+---
+# Flux's default policies only admit same-namespace traffic (and metrics on 8080);
+# let the ingress controller reach the UI port, nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-flux-web
+  namespace: flux-system
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: flux-operator}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: traefik}
+      ports:
+        - {port: 9080, protocol: TCP}
