@@ -3,3 +3,8 @@ kind: Kustomization
 resources:
 - gotk-components.yaml
 - gotk-sync.yaml
+# Migration guard: the flux-operator owns these objects now. Marking them
+# prune-disabled before this directory is deleted guarantees kustomize-controller
+# never garbage-collects Flux's own CRDs, controllers or namespace.
+commonAnnotations:
+  kustomize.toolkit.fluxcd.io/prune: disabled
