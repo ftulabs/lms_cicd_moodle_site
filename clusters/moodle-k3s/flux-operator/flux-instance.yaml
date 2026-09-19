@@ -1,0 +1,29 @@
+# Flux itself, managed by the Flux Operator (replaces `flux bootstrap`'s
+# flux-system/gotk-*.yaml). Same components and same sync as before.
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+spec:
+  distribution:
+    version: "2.9.x"
+    registry: ghcr.io/fluxcd
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+    - image-reflector-controller
+    - image-automation-controller
+  cluster:
+    type: kubernetes
+    multitenant: false
+    networkPolicy: true
+    domain: cluster.local
+  sync:
+    kind: GitRepository
+    url: ssh://git@github.com/ftulabs/lms_cicd_moodle_site
+    ref: refs/heads/lms-4.4
+    path: clusters/moodle-k3s
+    pullSecret: lms-site-read

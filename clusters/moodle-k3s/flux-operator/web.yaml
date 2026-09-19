@@ -1,0 +1,16 @@
+# Flux Web UI (served by flux-operator on :9080), tailnet only: http://flux.tailnet.ftu
+# (DNS record in ftu_infra roles/headscale). No login, read-only by default: nobody can
+# change anything from it, and Secrets are never shown.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: flux-web
+  namespace: flux-system
+spec:
+  rules:
+    - host: flux.tailnet.ftu
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: flux-operator, port: {number: 9080}}}
