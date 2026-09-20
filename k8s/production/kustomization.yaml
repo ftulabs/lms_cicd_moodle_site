@@ -17,6 +17,17 @@ configMapGenerator:
       - MOODLE_NOEMAILEVER=false
       - MOODLE_CRON=on
 patches:
+  # HOLD (2026-09-20): Moodle stays at 0 replicas until the image carries a
+  # qtype_coderunner at least as new as production's. The restore itself is good -
+  # it verified row-for-row against the VM - but the image ships coderunner
+  # 2025081500 against production's 2026051000, which Moodle treats as a plugin
+  # DOWNGRADE and refuses, so cron stays suspended. A pod left running here with
+  # MOODLE_CRON=on would mail real users the moment that is fixed.
+  - target: {kind: Deployment, name: moodle}
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 0
   - target: {kind: Ingress, name: moodle}
     patch: |
       - op: replace
