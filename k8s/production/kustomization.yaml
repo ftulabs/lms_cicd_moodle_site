@@ -1,9 +1,44 @@
-# Production. Moodle itself still runs on the monolith VM; this
-# environment currently carries its public edge only.
-# Out-of-band Secret: cloudflared-lms-production (tunnel credentials).
+# Production. Moodle itself moved here from the monolith VM on
+# 2026-09-20; the VM is kept powered on and in maintenance mode as the rollback.
+# The image is a staging tag promoted by hand after testing - this repo never
+# builds a separate production image (see .github/workflows/image.yml).
+# Out-of-band Secrets: cloudflared-lms-production (tunnel), moodle-db (MySQL).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: lms
 resources:
   - namespace.yaml
   - tunnel.yaml
+  - ../base
+configMapGenerator:
+  - name: moodle-env
+    literals:
+      - MOODLE_WWWROOT=https://ftds.online
+      - MOODLE_NOEMAILEVER=false
+      - MOODLE_CRON=on
+patches:
+  - target: {kind: Ingress, name: moodle}
+    patch: |
+      - op: replace
+        path: /spec/rules/0/host
+        value: ftds.online
+      - op: add
+        path: /spec/rules/-
+        value:
+          host: www.ftds.online
+          http:
+            paths:
+              - path: /
+                pathType: Prefix
+                backend: {service: {name: moodle, port: {number: 80}}}
+  # Staged cutover: Moodle holds at 0 replicas until the restore Job has loaded
+  # production's dump, so it can never run its installer against an empty DB.
+  # Removed in the follow-up commit once the restore is verified.
+  - target: {kind: Deployment, name: moodle}
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 0
+images:
+  - name: ghcr.io/ftulabs/lms-moodle-site
+    newTag: lms-4.4-staging-20260919104941-src4aec2dd-sitea82911f
