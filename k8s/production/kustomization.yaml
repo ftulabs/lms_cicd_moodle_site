@@ -31,14 +31,6 @@ patches:
               - path: /
                 pathType: Prefix
                 backend: {service: {name: moodle, port: {number: 80}}}
-  # Staged cutover: Moodle holds at 0 replicas until the restore Job has loaded
-  # production's dump, so it can never run its installer against an empty DB.
-  # Removed in the follow-up commit once the restore is verified.
-  - target: {kind: Deployment, name: moodle}
-    patch: |
-      - op: replace
-        path: /spec/replicas
-        value: 0
 images:
   - name: ghcr.io/ftulabs/lms-moodle-site
     newTag: lms-4.4-staging-20260919104941-src4aec2dd-sitea82911f
