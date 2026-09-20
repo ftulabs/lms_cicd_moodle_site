@@ -3,7 +3,10 @@
 #   /var/lib/lms-restore/<set>/{SHA256SUMS,moodle-db.sql.gz,moodledata.tar.gz}
 #   kubectl -n lms-staging apply -f job.yaml   (edit BACKUP_SET first)
 # Suspend the environment's Flux Kustomization and scale moodle to 0 before a refresh.
-# mdl_logstore_standard_log rows are skipped; the table and its AUTO_INCREMENT remain.
+# SKIP_LOGS=1 drops mdl_logstore_standard_log rows (fast, for staging refreshes); the
+# table and its AUTO_INCREMENT remain. SKIP_LOGS=0 loads them - use that for a production
+# cutover, where the log history is the audit trail behind participation, last-access and
+# every activity report.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -19,6 +22,7 @@ spec:
           image: mysql:8.0.46
           env:
             - {name: BACKUP_SET, value: "20260917-023245"}
+            - {name: SKIP_LOGS, value: "1"}
             - name: MYSQL_PWD
               valueFrom: {secretKeyRef: {name: moodle-db, key: MYSQL_ROOT_PASSWORD}}
           command:
@@ -31,8 +35,11 @@ spec:
               sed 's|  .*/|  |' SHA256SUMS | grep -E 'moodle-db.sql.gz|moodledata.tar.gz' | sha256sum -c -
               until mysqladmin ping -h mysql -uroot --silent; do sleep 3; done
               s=$(date +%s)
-              zcat moodle-db.sql.gz | grep -v '^INSERT INTO `mdl_logstore_standard_log` ' \
-                | mysql -h mysql -uroot --default-character-set=utf8mb4 --init-command="SET SESSION sql_log_bin=0"
+              if [ "${SKIP_LOGS:-1}" = 1 ]; then
+                zcat moodle-db.sql.gz | grep -v '^INSERT INTO `mdl_logstore_standard_log` '
+              else
+                zcat moodle-db.sql.gz
+              fi | mysql -h mysql -uroot --default-character-set=utf8mb4 --init-command="SET SESSION sql_log_bin=0"
               echo "db: $(( $(date +%s) - s ))s, tables=$(mysql -h mysql -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='moodle'")"
               rm -rf /moodledata/* 
               tar -xzf moodledata.tar.gz -C /moodledata --strip-components=1
