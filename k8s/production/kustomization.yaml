@@ -17,6 +17,16 @@ configMapGenerator:
       - MOODLE_NOEMAILEVER=false
       - MOODLE_CRON=on
 patches:
+  # 2026-09-21: k3s connectors taken OUT of the production edge. Users reported slow
+  # pages during a live quiz; the k3s VM -> Moodle VM hop showed multi-second stalls
+  # (5.6s where the origin answers in 0.3s). The ml VM connector (ftu_infra
+  # roles/ml_node) now serves ftds.online alone, straight to the VM. Restore by
+  # deleting this patch once the k3s hop is understood.
+  - target: {kind: Deployment, name: cloudflared}
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 0
   # HOLD (2026-09-20): Moodle stays at 0 replicas until the image carries a
   # qtype_coderunner at least as new as production's. The restore itself is good -
   # it verified row-for-row against the VM - but the image ships coderunner
