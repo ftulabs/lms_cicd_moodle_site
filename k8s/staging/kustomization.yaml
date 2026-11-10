@@ -38,4 +38,4 @@ patches:
         value: {cpu: 250m, memory: 1Gi}
 images:
   - name: ghcr.io/ftulabs/lms-moodle-site
-    newTag: lms-4.4-staging-20261007065016-srcdd2c3a8-site34b04d7 # {"$imagepolicy": "flux-system:lms-moodle-site-staging:tag"}
+    newTag: lms-4.4-staging-20261110042631-srcdd2c3a8-siteb0269d9 # {"$imagepolicy": "flux-system:lms-moodle-site-staging:tag"}
