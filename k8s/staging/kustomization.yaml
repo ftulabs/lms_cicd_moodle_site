@@ -20,6 +20,22 @@ patches:
       - op: replace
         path: /spec/rules/0/host
         value: lms.tailnet.ftu
+  # Staging shares one 15 GiB node with production grading (6 jobe pods). Base requests
+  # are sized for production and left staging unschedulable (2026-11-10: 99% requested,
+  # ~50% used). Requests only; limits stay as in base.
+  - target: {kind: Deployment, name: moodle}
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests
+        value: {cpu: 250m, memory: 768Mi}
+      - op: replace
+        path: /spec/template/spec/containers/1/resources/requests
+        value: {cpu: 10m, memory: 32Mi}
+  - target: {kind: StatefulSet, name: mysql}
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests
+        value: {cpu: 250m, memory: 1Gi}
 images:
   - name: ghcr.io/ftulabs/lms-moodle-site
     newTag: lms-4.4-staging-20261007065016-srcdd2c3a8-site34b04d7 # {"$imagepolicy": "flux-system:lms-moodle-site-staging:tag"}
