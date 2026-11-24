@@ -3,6 +3,8 @@
 #   /var/lib/lms-restore/<set>/{SHA256SUMS,moodle-db.sql.gz,moodledata.tar.gz}
 #   kubectl -n lms-staging apply -f job.yaml   (edit BACKUP_SET first)
 # Suspend the environment's Flux Kustomization and scale moodle to 0 before a refresh.
+# Staging keeps operator logins across refreshes via the optional Secret `staging-admins`
+# (see STAGING_ADMINS below); create it by hand, never commit it.
 # SKIP_LOGS=1 drops mdl_logstore_standard_log rows (fast, for staging refreshes); the
 # table and its AUTO_INCREMENT remain. SKIP_LOGS=0 loads them - use that for a production
 # cutover, where the log history is the audit trail behind participation, last-access and
@@ -27,6 +29,14 @@ spec:
             - {name: JOBE_HOST, value: "http://jobe-lb.coderunner-staging.svc.cluster.local:8079"}
             - name: MYSQL_PWD
               valueFrom: {secretKeyRef: {name: moodle-db, key: MYSQL_ROOT_PASSWORD}}
+            # Optional, staging only: out-of-band Secret `staging-admins` (USERNAMES=comma list,
+            # PASSWORD_HASH=a Moodle $6$ hash). After the import those accounts get that password
+            # and are added to siteadmins, so a refresh keeps operators able to log in as admins.
+            # Absent in production, so a cutover restore never touches accounts.
+            - name: STAGING_ADMINS
+              valueFrom: {secretKeyRef: {name: staging-admins, key: USERNAMES, optional: true}}
+            - name: STAGING_ADMIN_HASH
+              valueFrom: {secretKeyRef: {name: staging-admins, key: PASSWORD_HASH, optional: true}}
           command:
             - bash
             - -euo
@@ -45,6 +55,16 @@ spec:
               echo "db: $(( $(date +%s) - s ))s, tables=$(mysql -h mysql -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='moodle'")"
               mysql -h mysql -uroot moodle -e "UPDATE mdl_config_plugins SET value='$JOBE_HOST' WHERE plugin='qtype_coderunner' AND name='jobe_host'"
               echo "jobe_host=$(mysql -h mysql -uroot -N moodle -e "SELECT value FROM mdl_config_plugins WHERE plugin='qtype_coderunner' AND name='jobe_host'")"
+              if [ -n "${STAGING_ADMINS:-}" ] && [ -n "${STAGING_ADMIN_HASH:-}" ]; then
+                for u in ${STAGING_ADMINS//,/ }; do
+                  id=$(mysql -h mysql -uroot -N moodle -e "SELECT id FROM mdl_user WHERE username='$u' AND deleted=0 AND auth='manual'")
+                  [ -n "$id" ] || { echo "staging admin $u: no active manual account, skipped"; continue; }
+                  mysql -h mysql -uroot moodle -e "UPDATE mdl_user SET password='$STAGING_ADMIN_HASH' WHERE id=$id"
+                  mysql -h mysql -uroot moodle -e "UPDATE mdl_config SET value=CONCAT(value, ',$id') WHERE name='siteadmins' AND FIND_IN_SET('$id', value)=0"
+                  echo "staging admin $u: id=$id password+siteadmin set"
+                done
+                echo "siteadmins=$(mysql -h mysql -uroot -N moodle -e "SELECT value FROM mdl_config WHERE name='siteadmins'")"
+              fi
               rm -rf /moodledata/* 
               tar -xzf moodledata.tar.gz -C /moodledata --strip-components=1
               rm -rf /moodledata/cache/* /moodledata/localcache/* /moodledata/sessions/*
