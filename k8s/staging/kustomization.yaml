@@ -36,6 +36,12 @@ patches:
       - op: replace
         path: /spec/template/spec/containers/0/resources/requests
         value: {cpu: 250m, memory: 1Gi}
+      # 2026-11-24: after the node moved to kernel 7.0.0-43, the image's entrypoint hangs in
+      # `gosu mysql` (PID 1 spins one core, mysqld never starts). Running as the mysql user
+      # (uid 999 in mysql:8.0.46) makes the entrypoint skip gosu entirely.
+      - op: add
+        path: /spec/template/spec/securityContext
+        value: {runAsUser: 999, runAsGroup: 999, fsGroup: 999}
 images:
   - name: ghcr.io/ftulabs/lms-moodle-site
     newTag: lms-4.4-staging-20261110043030-src2568837-site10a422f # {"$imagepolicy": "flux-system:lms-moodle-site-staging:tag"}
