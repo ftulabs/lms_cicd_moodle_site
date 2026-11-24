@@ -21,7 +21,7 @@ spec:
         - name: restore
           image: mysql:8.0.46
           env:
-            - {name: BACKUP_SET, value: "20261124-023146"}
+            - {name: BACKUP_SET, value: "20261124-173833"}
             - {name: SKIP_LOGS, value: "1"}
             # Grading endpoint for this environment; the dump carries production's.
             - {name: JOBE_HOST, value: "http://jobe-lb.coderunner-staging.svc.cluster.local:8079"}
