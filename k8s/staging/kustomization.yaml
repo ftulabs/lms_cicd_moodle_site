@@ -44,4 +44,4 @@ patches:
         value: {runAsUser: 999, runAsGroup: 999, fsGroup: 999}
 images:
   - name: ghcr.io/ftulabs/lms-moodle-site
-    newTag: lms-4.4-staging-20261210022224-src6c01591-site947e2cf # {"$imagepolicy": "flux-system:lms-moodle-site-staging:tag"}
+    newTag: lms-4.4-staging-20261210022505-src5369392-sitef8bc1c3 # {"$imagepolicy": "flux-system:lms-moodle-site-staging:tag"}
